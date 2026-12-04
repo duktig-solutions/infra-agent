@@ -1,10 +1,16 @@
 # Duktig Infra Agent
 
-**Lightweight server monitoring agent for [Duktig](https://duktig.io) Infrastructure.** One small script, no daemon, no open ports. **Install on one server by hand, or roll it out to your whole fleet with [Ansible](#ansible).** It measures your server's health every 5 minutes and sends one JSON report over HTTPS to your Duktig dashboard, where you get status, history and alerts.
+**Lightweight server monitoring agent for [Duktig](https://duktig.io) Infrastructure.** One small script, no daemon, no open ports. It measures your server's health every 5 minutes and sends one JSON report over HTTPS to your Duktig dashboard, where you get status, history and alerts.
 
-> ## 🚀 Deploy with Ansible
+> ## Built for fleets: Ansible, Terraform and cloud-init
 >
-> **Managing more than one server? Use the [Ansible role](#ansible).** One playbook installs and configures the agent on every Debian, Ubuntu and RHEL-family server, with your token kept safe in Ansible Vault. [Jump to the Ansible guide](#ansible).
+> No hand-made setup on each server. Install the agent the same way you build the rest of your infrastructure:
+>
+> | Tool | Use it for | Guide |
+> |---|---|---|
+> | **Ansible** | Existing servers. A role installs and configures the agent, idempotent, token in Ansible Vault | [Ansible](#ansible) |
+> | **Terraform** | New servers. Every server you create installs the agent at first boot | [Terraform](#terraform) |
+> | **cloud-init** | New servers on any cloud. Paste a ready file as user data | [cloud-init](#cloud-init) |
 
 **Single server?** Clone and run the installer:
 
@@ -152,11 +158,29 @@ ansible-playbook -i inventory.ini infra.yml --ask-vault-pass
 
 Each server appears in **Infrastructure** after its first report. To remove the agent everywhere, set `duktig_infra_agent_enabled: false` and run the playbook again. Every variable (services, certificates, custom checks, interval) is listed in [defaults/main.yml](deploy/ansible/roles/duktig_infra_agent/defaults/main.yml).
 
+## Terraform
+
+For servers created by Terraform, use [deploy/terraform](deploy/terraform). It renders a cloud-init file with your endpoint, token and agent version, and you pass the result as the user data of your server resource:
+
+```hcl
+resource "aws_instance" "web" {
+  user_data = local.duktig_agent_user_data   # from deploy/terraform/main.tf
+}
+```
+
+Every new server installs the agent at first boot and appears in **Infrastructure** after its first report. Details and a full example: [deploy/terraform/README.md](deploy/terraform/README.md).
+
+## cloud-init
+
+On any cloud, paste [deploy/cloud-init/cloud-init.yaml](deploy/cloud-init/cloud-init.yaml) as user data when you create a server (replace `YOUR-SUBDOMAIN` and `YOUR_TOKEN` first). The installer adds `jq`, `curl` and cron when they are missing. Details: [deploy/cloud-init/README.md](deploy/cloud-init/README.md).
+
 ## Repository layout
 
 ```
 install.sh               one-command installer / uninstaller
 deploy/ansible/          Ansible role (duktig_infra_agent)
+deploy/terraform/        Terraform variables and cloud-init template
+deploy/cloud-init/       ready cloud-init user data
 .github/workflows/       CI (shellcheck, ansible-lint) and release automation
 bash/                    the agent: infra-metrics-linux.sh, infra-metrics-bsd.sh, config.example.json
 docs/setup-guide.md      full guide and configuration reference

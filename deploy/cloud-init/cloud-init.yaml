@@ -1,0 +1,17 @@
+#cloud-config
+# Install the Duktig Infra Agent at first boot.
+# Paste this as "user data" when you create a server (any cloud, or a plain cloud-init image).
+# Replace YOUR-SUBDOMAIN and YOUR_TOKEN. The installer adds jq, curl and cron when they are missing.
+# Pin the version (v1.1.0 below) to a release tag in production.
+write_files:
+  - path: /root/install-duktig-agent.sh
+    permissions: "0700"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      export INFRA_TOKEN="YOUR_TOKEN"
+      curl -fsSL https://raw.githubusercontent.com/duktig-solutions/infra-agent/v1.1.0/install.sh \
+        | bash -s -- --endpoint "https://YOUR-SUBDOMAIN.duktig.io/infra/mtr" --yes
+runcmd:
+  - [bash, /root/install-duktig-agent.sh]
+  - [rm, -f, /root/install-duktig-agent.sh]

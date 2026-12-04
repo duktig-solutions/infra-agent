@@ -1,0 +1,14 @@
+#cloud-config
+# Rendered by Terraform (see main.tf). Installs the Duktig Infra Agent at first boot.
+write_files:
+  - path: /root/install-duktig-agent.sh
+    permissions: "0700"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      export INFRA_TOKEN="${token}"
+      curl -fsSL https://raw.githubusercontent.com/duktig-solutions/infra-agent/${agent_version}/install.sh \
+        | bash -s -- --endpoint "${endpoint}" --name "${name}" --yes
+runcmd:
+  - [bash, /root/install-duktig-agent.sh]
+  - [rm, -f, /root/install-duktig-agent.sh]
