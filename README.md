@@ -1,6 +1,12 @@
 # Duktig Infra Agent
 
-**Lightweight server monitoring agent for [Duktig](https://duktig.io) Infrastructure.** One small script, no daemon, no open ports. It measures your server's health every 5 minutes and sends one JSON report over HTTPS to your Duktig dashboard, where you get status, history and alerts.
+**Lightweight server monitoring agent for [Duktig](https://duktig.io) Infrastructure.** One small script, no daemon, no open ports. **Install on one server by hand, or roll it out to your whole fleet with [Ansible](#ansible).** It measures your server's health every 5 minutes and sends one JSON report over HTTPS to your Duktig dashboard, where you get status, history and alerts.
+
+> ## 🚀 Deploy with Ansible
+>
+> **Managing more than one server? Use the [Ansible role](#ansible).** One playbook installs and configures the agent on every Debian, Ubuntu and RHEL-family server, with your token kept safe in Ansible Vault. [Jump to the Ansible guide](#ansible).
+
+**Single server?** Clone and run the installer:
 
 ```bash
 git clone https://github.com/duktig-solutions/infra-agent.git
