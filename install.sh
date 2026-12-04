@@ -115,7 +115,7 @@ if [ -n "$missing" ]; then
     zypper) zypper --non-interactive install $missing ;;
   esac
   for b in $missing; do
-    case "$b" in cron) b=crontab ;; esac
+    case "$b" in cron) b='crontab' ;; esac
     command -v "$b" >/dev/null 2>&1 || die "$b is still missing after installation"
   done
   ok "installed:$missing"

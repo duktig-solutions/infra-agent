@@ -322,7 +322,7 @@ emit_service() { # name type unit port explicit(0/1)
 collect_services() {
   local seen=" "
   # custom (explicit) services first
-  local row name type unit port
+  local name type unit port
   while IFS=$'\t' read -r name type unit port; do
     [ -n "$name" ] || continue
     [ "$unit" = "-" ] && unit=""
@@ -650,7 +650,7 @@ collect_checks() {
 collect_security() {
   [ "$(cfgb '.security' true)" = "true" ] || { echo null; return; }
   local last fails="" inst=false run=false banned="" jails j b fw="none" fwactive=false
-  local ports_tsv ports_now prev_ports sshd_out rootlogin pw who_n
+  local ports_tsv prev_ports sshd_out rootlogin pw who_n
 
   # failed ssh logins since the last delivered run (cap 1 h); null on the first run
   last=$(st_get '.last_run')
@@ -680,7 +680,7 @@ collect_security() {
   fi
 
   # listening sockets reachable from outside (not loopback); "new" = not there on the last delivered run
-  ports_now=null; ports_tsv=""
+  ports_tsv=""
   if have ss; then
     ports_tsv=$(ss -H -lntup 2>/dev/null | awk '{
       n=split($5,a,":"); port=a[n]; addr=substr($5,1,length($5)-length(port)-1)
