@@ -65,7 +65,19 @@ fi
 
 [ -n "$ENDPOINT" ] || die "--endpoint is required"
 [ -n "$TOKEN" ]    || die "--token is required"
-[ -f "$SRC/$SCRIPT" ] || die "run install.sh from a full clone of the repository (missing $SRC/$SCRIPT)"
+
+# Not run from a clone (for example: curl ... | sudo bash)? Download the agent files first.
+if [ ! -f "$SRC/$SCRIPT" ]; then
+  command -v curl >/dev/null 2>&1 || die "curl is required to download the agent (or run install.sh from a full clone)"
+  ref="${INFRA_AGENT_VERSION:-main}"
+  case "$ref" in v[0-9]*) url="https://github.com/duktig-solutions/infra-agent/archive/refs/tags/$ref.tar.gz" ;;
+                 *)       url="https://github.com/duktig-solutions/infra-agent/archive/refs/heads/$ref.tar.gz" ;; esac
+  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+  say "downloading agent ($ref)"
+  curl -fsSL "$url" | tar -xz -C "$TMP" --strip-components=1 || die "download failed: $url"
+  SRC="$TMP/bash"
+  [ -f "$SRC/$SCRIPT" ] || die "downloaded archive has no $SCRIPT"
+fi
 
 # --- requirements: bash, jq, curl, cron (installed AND running) -------------------------------
 ask() {  # ask "question": yes with --yes/--install-deps, otherwise prompt on the terminal (default no)

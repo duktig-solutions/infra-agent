@@ -1,0 +1,17 @@
+{{ {
+  "endpoint": duktig_infra_agent_endpoint,
+  "token": duktig_infra_agent_token,
+  "system_id": duktig_infra_agent_system_id,
+  "server_name": duktig_infra_agent_server_name,
+  "timeout_seconds": 15,
+  "retries": 2,
+  "disks": duktig_infra_agent_disks,
+  "docker": duktig_infra_agent_docker,
+  "services": {
+    "autodetect": duktig_infra_agent_services_autodetect,
+    "custom": duktig_infra_agent_services_custom
+  },
+  "paths": duktig_infra_agent_paths,
+  "certificates": duktig_infra_agent_certificates,
+  "checks": duktig_infra_agent_checks
+} | to_nice_json }}

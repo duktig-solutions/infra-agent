@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tarball and checksums
+        run: |
+          v="${GITHUB_REF_NAME}"
+          mkdir -p dist/infra-agent
+          cp -r install.sh bash LICENSE README.md dist/infra-agent/
+          tar -C dist -czf "dist/infra-agent-${v}.tar.gz" infra-agent
+          (cd dist && sha256sum "infra-agent-${v}.tar.gz" > SHA256SUMS)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/infra-agent-*.tar.gz dist/SHA256SUMS \
+            --title "${GITHUB_REF_NAME}" --generate-notes

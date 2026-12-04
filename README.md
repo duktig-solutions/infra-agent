@@ -8,6 +8,12 @@ cd infra-agent
 sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN
 ```
 
+Or without cloning:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/duktig-solutions/infra-agent/main/install.sh | sudo bash -s -- --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN
+```
+
 That's the whole setup. Your server shows up in **Infrastructure** after its first report.
 
 ## What it monitors
@@ -98,10 +104,16 @@ A short example (full reference in the [setup guide](docs/setup-guide.md#3-confi
 
 Environment overrides: `INFRA_CONFIG`, `INFRA_ENDPOINT`, `INFRA_TOKEN`, `INFRA_SYSTEM_ID`.
 
+## Ansible
+
+An Ansible role lives in [deploy/ansible](deploy/ansible): packages, script, root-only config and cron in one idempotent run, with the token kept in Ansible Vault.
+
 ## Repository layout
 
 ```
 install.sh               one-command installer / uninstaller
+deploy/ansible/          Ansible role (duktig_infra_agent)
+.github/workflows/       CI (shellcheck, ansible-lint) and release automation
 bash/                    the agent: infra-metrics-linux.sh, infra-metrics-bsd.sh, config.example.json
 docs/setup-guide.md      full guide and configuration reference
 docs/example-payload.json  sample of what the agent sends
@@ -109,7 +121,7 @@ docs/example-payload.json  sample of what the agent sends
 
 ## Roadmap
 
-Ideas we are exploring: a single-binary Go agent, Docker image, Ansible role, Helm chart (Kubernetes DaemonSet), OpenTelemetry (OTLP) and Prometheus ingest, and a Terraform provider. Issues and suggestions are welcome.
+Ideas we are exploring: a single-binary Go agent, Docker image, Helm chart (Kubernetes DaemonSet), OpenTelemetry (OTLP) and Prometheus ingest, and a Terraform provider. Issues and suggestions are welcome.
 
 ## Security
 

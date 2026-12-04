@@ -1,0 +1,71 @@
+---
+- name: Remove the agent
+  when: not duktig_infra_agent_enabled
+  block:
+    - name: Remove cron entry
+      ansible.builtin.cron:
+        name: duktig-infra-agent
+        state: absent
+    - name: Remove install directory
+      ansible.builtin.file:
+        path: "{{ duktig_infra_agent_dir }}"
+        state: absent
+
+- name: Install and configure the agent
+  when: duktig_infra_agent_enabled
+  block:
+    - name: Check required variables
+      ansible.builtin.assert:
+        that:
+          - duktig_infra_agent_endpoint | length > 0
+          - duktig_infra_agent_token | length > 0
+        fail_msg: "duktig_infra_agent_endpoint and duktig_infra_agent_token are required"
+      no_log: true
+
+    - name: Install packages (Debian family)
+      ansible.builtin.apt:
+        name: [jq, curl, cron]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Install packages (RedHat family)
+      ansible.builtin.dnf:
+        name: [jq, curl, cronie]
+        state: present
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Make sure the cron service is running
+      ansible.builtin.service:
+        name: "{{ 'cron' if ansible_facts['os_family'] == 'Debian' else 'crond' }}"
+        state: started
+        enabled: true
+
+    - name: Create install directory
+      ansible.builtin.file:
+        path: "{{ duktig_infra_agent_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download the agent script
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/duktig-solutions/infra-agent/{{ duktig_infra_agent_version }}/bash/infra-metrics-linux.sh"
+        dest: "{{ duktig_infra_agent_dir }}/infra-metrics-linux.sh"
+        mode: "0755"
+        force: true
+
+    - name: Write config
+      ansible.builtin.template:
+        src: config.json.j2
+        dest: "{{ duktig_infra_agent_dir }}/config.json"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Schedule the agent
+      ansible.builtin.cron:
+        name: duktig-infra-agent
+        minute: "*/{{ duktig_infra_agent_interval_minutes }}"
+        job: "{{ duktig_infra_agent_dir }}/infra-metrics-linux.sh -c {{ duktig_infra_agent_dir }}/config.json >>/var/log/infra-metrics.log 2>&1"

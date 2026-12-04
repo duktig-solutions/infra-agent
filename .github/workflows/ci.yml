@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax
+        run: |
+          for f in install.sh bash/*.sh; do bash -n "$f"; done
+      - name: ShellCheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y shellcheck
+          shellcheck -S warning install.sh bash/*.sh
+      - name: JSON files are valid
+        run: |
+          jq empty bash/config.example.json docs/example-payload.json
+      - name: Agent dry run produces valid JSON
+        run: |
+          jq '.endpoint="https://example.invalid/infra/mtr" | .token="ci"' bash/config.example.json > /tmp/config.json
+          bash/infra-metrics-linux.sh -c /tmp/config.json --dry-run | jq -e '.schema_version == 1 and (.system_id | length > 0)'
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ansible lint and syntax check
+        run: |
+          pip install ansible-core ansible-lint
+          cd deploy/ansible
+          export ANSIBLE_ROLES_PATH="$PWD/roles"
+          ansible-lint roles/duktig_infra_agent
+          ansible-playbook --syntax-check -i localhost, examples/playbook.yml -e duktig_infra_agent_token=x -e duktig_infra_agent_endpoint=https://example.invalid

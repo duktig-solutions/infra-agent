@@ -1,0 +1,23 @@
+---
+# Required
+duktig_infra_agent_endpoint: ""   # https://YOUR-SUBDOMAIN.duktig.io/infra/mtr
+duktig_infra_agent_token: ""      # keep in Ansible Vault
+
+# Optional
+duktig_infra_agent_system_id: ""  # empty = the agent registers itself on first report
+duktig_infra_agent_server_name: "{{ inventory_hostname }}"
+duktig_infra_agent_version: main  # git tag (for example v1.1.0) or branch to download the script from
+duktig_infra_agent_dir: /opt/infra-agent
+duktig_infra_agent_interval_minutes: 5
+
+# What to monitor (see the setup guide, configuration reference)
+duktig_infra_agent_disks: ["/"]
+duktig_infra_agent_docker: true
+duktig_infra_agent_services_autodetect: true
+duktig_infra_agent_services_custom: []
+duktig_infra_agent_paths: []
+duktig_infra_agent_certificates: []
+duktig_infra_agent_checks: []
+
+# Set to false to remove the agent
+duktig_infra_agent_enabled: true

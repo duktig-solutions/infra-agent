@@ -1,0 +1,11 @@
+---
+- name: Monitor servers with Duktig Infrastructure
+  hosts: all
+  become: true
+  roles:
+    - role: duktig_infra_agent
+      vars:
+        duktig_infra_agent_endpoint: "https://YOUR-SUBDOMAIN.duktig.io/infra/mtr"
+        duktig_infra_agent_token: "{{ vault_duktig_infra_token }}"
+        duktig_infra_agent_disks: ["/", "/var/lib/mysql"]
+        duktig_infra_agent_paths: ["/var/backups"]
