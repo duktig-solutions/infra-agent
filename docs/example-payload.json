@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "system_id": "sys-3130a47b78b08f15ae35e835",
+  "status": "nok",
+  "message": "not ok: disk /mnt/missing, docker, service postgres, failed units (nightly-backup.service), check wp-cron",
+  "agent_version": "1.1.0",
+  "collected_at": "2026-11-21T17:12:47Z",
+  "system": {
+    "server": {
+      "name": "agency-cloud-fra-01",
+      "hostname": "ubuntu-s-4vcpu-8gb-fra1-01"
+    },
+    "os": {
+      "family": "linux",
+      "name": "Ubuntu",
+      "id": "ubuntu",
+      "version": "24.04.1 LTS (Noble Numbat)",
+      "version_id": "24.04",
+      "pretty_name": "Ubuntu 24.04.1 LTS",
+      "kernel_version": "6.8.0-48-generic",
+      "kernel_build": "#48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024",
+      "architecture": "x86_64",
+      "virtualization": "kvm"
+    },
+    "cpu": {
+      "model": "DO-Regular",
+      "cores": 4
+    },
+    "docker": {
+      "installed": true,
+      "version": "27.3.1"
+    },
+    "cloud": {
+      "provider": "digitalocean",
+      "region": "fra1",
+      "instance_type": null,
+      "instance_id": "412345678",
+      "public_ipv4": "203.0.113.10"
+    }
+  },
+  "cpu": {
+    "usage_percent": 12.5,
+    "iowait_percent": 0.4,
+    "cores": 4,
+    "load_avg": {
+      "1m": 0.52,
+      "5m": 0.61,
+      "15m": 0.58
+    }
+  },
+  "memory": {
+    "total_bytes": 8323002368,
+    "used_bytes": 3120562176,
+    "available_bytes": 5202440192,
+    "cached_bytes": 2147483648,
+    "used_percent": 37.5
+  },
+  "swap": {
+    "total_bytes": 2147479552,
+    "used_bytes": 104857600,
+    "free_bytes": 2042621952,
+    "used_percent": 4.88
+  },
+  "disks": [
+    {
+      "path": "/",
+      "status": "ok",
+      "message": "",
+      "filesystem": "/dev/vda1",
+      "mount": "/",
+      "total_bytes": 168044855296,
+      "used_bytes": 62914560000,
+      "available_bytes": 105113767936,
+      "used_percent": 37.44,
+      "inodes_total": 10485760,
+      "inodes_used": 412345,
+      "inodes_used_percent": 4
+    },
+    {
+      "path": "/mnt/volume_data",
+      "status": "ok",
+      "message": "",
+      "filesystem": "/dev/sda",
+      "mount": "/mnt/volume_data",
+      "total_bytes": 107374182400,
+      "used_bytes": 96636764160,
+      "available_bytes": 10737418240,
+      "used_percent": 90,
+      "inodes_total": 6553600,
+      "inodes_used": 120034,
+      "inodes_used_percent": 2
+    },
+    {
+      "path": "/mnt/missing",
+      "status": "nok",
+      "message": "path not found"
+    }
+  ],
+  "docker": {
+    "installed": true,
+    "daemon_running": true,
+    "version": "27.3.1",
+    "status": "nok",
+    "message": "1 of 3 containers not ok: nightly-backup",
+    "summary": {
+      "total": 3,
+      "running": 2,
+      "exited": 1,
+      "restarting": 0,
+      "paused": 0,
+      "unhealthy": 0
+    },
+    "containers": [
+      {
+        "id": "3f1c2a9b7d10",
+        "name": "api",
+        "image": "registry.example.com/api:1.8.2",
+        "state": "running",
+        "health": "healthy",
+        "exit_code": null,
+        "ports": "0.0.0.0:8080->8080/tcp",
+        "created": "2026-11-16 09:02:11 +0000 UTC",
+        "status": "ok",
+        "message": "Up 5 days (healthy)",
+        "restart_count": 0,
+        "log_bytes": 18204413,
+        "cpu_percent": 1.32,
+        "memory_bytes": 412090368
+      },
+      {
+        "id": "a82e44c01f55",
+        "name": "redis",
+        "image": "redis:7-alpine",
+        "state": "running",
+        "health": "none",
+        "exit_code": null,
+        "ports": "6379/tcp",
+        "created": "2026-11-07 12:40:03 +0000 UTC",
+        "status": "ok",
+        "message": "Up 14 days",
+        "restart_count": 0,
+        "log_bytes": 2201844,
+        "cpu_percent": 0.21,
+        "memory_bytes": 18874368
+      },
+      {
+        "id": "9d03be5a62c8",
+        "name": "nightly-backup",
+        "image": "registry.example.com/backup:2.0.0",
+        "state": "exited",
+        "health": "none",
+        "exit_code": 1,
+        "ports": "",
+        "created": "2026-11-21 02:00:00 +0000 UTC",
+        "status": "nok",
+        "message": "Exited (1) 3 hours ago",
+        "restart_count": 2,
+        "log_bytes": 5120,
+        "cpu_percent": null,
+        "memory_bytes": null
+      }
+    ],
+    "disk": {
+      "images_bytes": 3841000000,
+      "volumes_bytes": 1204000000,
+      "reclaimable_bytes": 1432000000
+    }
+  },
+  "services": [
+    {
+      "name": "mysql",
+      "type": "mysql",
+      "status": "ok",
+      "state": "running",
+      "message": "unit mysql: active, port 3306 open",
+      "unit": "mysql",
+      "unit_state": "active",
+      "port": 3306,
+      "port_open": true,
+      "version": "mysqld  Ver 8.0.39-0ubuntu0.24.04.2 for Linux on x86_64 ((Ubuntu))"
+    },
+    {
+      "name": "postgres",
+      "type": "postgres",
+      "status": "nok",
+      "state": "stopped",
+      "message": "unit postgresql: inactive, port 5432 closed",
+      "unit": "postgresql",
+      "unit_state": "inactive",
+      "port": 5432,
+      "port_open": false,
+      "version": "psql (PostgreSQL) 16.4 (Ubuntu 16.4-0ubuntu0.24.04.2)"
+    },
+    {
+      "name": "nginx",
+      "type": "nginx",
+      "status": "ok",
+      "state": "running",
+      "message": "unit nginx: active, port 80 open",
+      "unit": "nginx",
+      "unit_state": "active",
+      "port": 80,
+      "port_open": true,
+      "version": "nginx version: nginx/1.24.0 (Ubuntu)"
+    }
+  ],
+  "health": {
+    "uptime_seconds": 1209600,
+    "rebooted": false,
+    "oom_kills": 0,
+    "time_sync": {
+      "ntp_synced": true
+    },
+    "failed_units": {
+      "count": 1,
+      "names": [
+        "nightly-backup.service"
+      ]
+    },
+    "pressure": {
+      "cpu_avg10": 1.2,
+      "memory_avg10": 0.0,
+      "io_avg10": 0.4
+    },
+    "io": {
+      "util_percent": 6.5
+    },
+    "network": {
+      "rx_bytes_per_s": 18234,
+      "tx_bytes_per_s": 40412,
+      "errors": 0
+    },
+    "top_processes": {
+      "cpu": [
+        {
+          "pid": 2210,
+          "name": "php-fpm8.3",
+          "cpu_percent": 38.0,
+          "memory_percent": 2.1
+        },
+        {
+          "pid": 1180,
+          "name": "mysqld",
+          "cpu_percent": 9.5,
+          "memory_percent": 14.8
+        },
+        {
+          "pid": 901,
+          "name": "nginx",
+          "cpu_percent": 1.0,
+          "memory_percent": 0.4
+        }
+      ],
+      "memory": [
+        {
+          "pid": 1180,
+          "name": "mysqld",
+          "cpu_percent": 9.5,
+          "memory_percent": 14.8
+        },
+        {
+          "pid": 2210,
+          "name": "php-fpm8.3",
+          "cpu_percent": 38.0,
+          "memory_percent": 2.1
+        },
+        {
+          "pid": 1544,
+          "name": "dockerd",
+          "cpu_percent": 0.3,
+          "memory_percent": 1.9
+        }
+      ]
+    },
+    "updates": {
+      "manager": "apt",
+      "pending": 14,
+      "security": 3,
+      "reboot_required": true
+    }
+  },
+  "paths": [
+    {
+      "path": "/var/backups",
+      "status": "ok",
+      "message": "",
+      "size_bytes": 234242434243,
+      "files": 12,
+      "newest_file_age_seconds": 777600
+    }
+  ],
+  "checks": [
+    {
+      "kind": "cert",
+      "name": "/etc/letsencrypt/live/shop.example.com/cert.pem",
+      "status": "ok",
+      "message": "expires in 9.4 days (2026-11-30)",
+      "value": 9.4
+    },
+    {
+      "kind": "custom",
+      "name": "wp-cron",
+      "status": "nok",
+      "message": "no cron run in the last 10 minutes",
+      "value": null,
+      "duration_ms": 14
+    },
+    {
+      "kind": "custom",
+      "name": "queue-depth",
+      "status": "ok",
+      "message": "182",
+      "value": 182,
+      "duration_ms": 9
+    }
+  ],
+  "security": {
+    "ssh_failed_logins": 37,
+    "ssh": {
+      "root_login": "prohibit-password",
+      "password_auth": false
+    },
+    "fail2ban": {
+      "installed": true,
+      "running": true,
+      "banned": 4
+    },
+    "firewall": {
+      "active": true,
+      "type": "ufw"
+    },
+    "logged_in_users": 1,
+    "listening_ports": 4,
+    "new_ports": [
+      {
+        "port": "tcp:8081",
+        "process": "node"
+      }
+    ]
+  }
+}

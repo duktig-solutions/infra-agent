@@ -1,0 +1,26 @@
+{
+  "endpoint": "https://YOUR-SUBDOMAIN.duktig.io/infra/mtr",
+  "token": "REPLACE_WITH_INFRA_TOKEN",
+  "system_id": "",
+  "server_name": "agency-cloud-fra-01",
+  "timeout_seconds": 15,
+  "retries": 2,
+  "disks": ["/", "/mnt/volume_data"],
+  "docker": true,
+  "services": {
+    "autodetect": true,
+    "custom": [
+      { "name": "my-mysql", "type": "mysql", "unit": "mysql", "port": 3306 },
+      { "name": "my-redis", "type": "redis", "port": 6379 }
+    ]
+  },
+  "paths": [
+    "/var/backups",
+    { "path": "/mnt/volume_data/uploads", "interval_seconds": 21600, "timeout_seconds": 60 }
+  ],
+  "certificates": ["/etc/ssl/private-ca/*.pem"],
+  "checks": [
+    { "name": "wp-cron", "command": "test -n \"$(find /var/www/site/cron.lock -mmin -10 2>/dev/null)\"" },
+    { "name": "queue-depth", "command": "redis-cli llen jobs", "type": "number" }
+  ]
+}

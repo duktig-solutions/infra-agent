@@ -1,0 +1,120 @@
+# Duktig Infra Agent
+
+**Lightweight server monitoring agent for [Duktig](https://duktig.io) Infrastructure.** One small script, no daemon, no open ports. It measures your server's health every 5 minutes and sends one JSON report over HTTPS to your Duktig dashboard, where you get status, history and alerts.
+
+```bash
+git clone https://github.com/duktig-solutions/infra-agent.git
+cd infra-agent
+sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN --install-deps
+```
+
+That's the whole setup. Your server shows up in **Infrastructure** after its first report.
+
+## What it monitors
+
+| Area | Examples |
+|---|---|
+| **Resources** | CPU, memory, swap, disks and mount points, disk I/O, network rates, pressure (PSI) |
+| **Docker** | Container state and health, restarts, log size, CPU and memory per container, image and volume disk use |
+| **Services** | MySQL, PostgreSQL, Redis, MongoDB, Memcached, RabbitMQ, nginx, Apache, php-fpm, plus your own |
+| **Health** | Uptime, unexpected reboots, OOM kills, time sync, failed systemd units, pending updates |
+| **Security** | Failed SSH logins, SSH configuration, fail2ban, firewall, logged-in users, new listening ports |
+| **Backups and paths** | Size, file count and age of the newest file in directories you watch |
+| **Certificates** | Expiry of TLS certificate files |
+| **Custom checks** | Any shell command, pass/fail or a number |
+| **Cloud context** | Detects DigitalOcean, AWS, Hetzner, GCP and Azure (provider, region, instance) |
+
+Every checkable item reports a strict `ok` / `nok` plus a human message. Thresholds and alert rules live in Duktig, so you change them per server without touching the agent. See a full sample report in [docs/example-payload.json](docs/example-payload.json).
+
+## Why this design
+
+- **Easy to trust.** A readable bash script. Needs only `bash`, `jq` and `curl`. No binaries, no kernel modules.
+- **Light.** A run takes 1 to 5 seconds, then exits. A lock prevents overlapping runs.
+- **Safe by default.** Outbound HTTPS only, nothing listens. The token never appears in the process list. Process names are sent, never command lines.
+- **Resilient.** Event counters only advance after the server accepted the report, so a failed send is repeated on the next run.
+
+## Requirements
+
+- Linux with systemd (Ubuntu, Debian, RHEL, Rocky, Alma, Fedora, Amazon Linux, openSUSE) or macOS. BSD variants use the same script and are untested.
+- `bash`, `jq`, `curl`, and `cron` (the installer can add them with `--install-deps`).
+- Root access, to read system state.
+- An endpoint and an infra token from your Duktig **Infrastructure** section.
+
+Not supported: Alpine and other non-systemd Linux.
+
+## Install
+
+```bash
+git clone https://github.com/duktig-solutions/infra-agent.git
+cd infra-agent
+sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN
+```
+
+| Option | Meaning |
+|---|---|
+| `--endpoint URL` | Ingest endpoint (required) |
+| `--token TOKEN` | Infra token (required, or set `INFRA_TOKEN`) |
+| `--system-id ID` | System ID from Duktig. Empty means the agent registers itself on the first report |
+| `--name NAME` | Server name shown in the dashboard (default: hostname) |
+| `--dir PATH` | Install directory (default `/opt/infra-agent`) |
+| `--install-deps` | Install `jq`, `curl` and `cron` with apt or dnf if missing |
+| `--no-cron` | Do not add the 5-minute cron entry |
+| `--uninstall` | Remove the cron entry and the install directory |
+
+The installer copies the right script for your OS, writes `config.json` (mode 600), runs a dry run (nothing is sent), and adds one cron line. It is safe to run again: it keeps your `config.json` and never duplicates the cron entry.
+
+Then tune `/opt/infra-agent/config.json` (disks, services, watched paths, certificates, custom checks) and send a first report by hand:
+
+```bash
+sudo /opt/infra-agent/infra-metrics-linux.sh -c /opt/infra-agent/config.json --debug
+```
+
+Preview the report without sending it:
+
+```bash
+sudo /opt/infra-agent/infra-metrics-linux.sh -c /opt/infra-agent/config.json --dry-run | jq .
+```
+
+Prefer to do it by hand? The [step-by-step setup guide](docs/setup-guide.md) covers manual install, the full configuration reference, systemd timer and cron.d alternatives, log rotation, troubleshooting and removal.
+
+## Configuration
+
+A short example (full reference in the [setup guide](docs/setup-guide.md#3-configuration-reference)):
+
+```json
+{
+  "endpoint": "https://YOUR-SUBDOMAIN.duktig.io/infra/mtr",
+  "token": "REPLACE_WITH_INFRA_TOKEN",
+  "server_name": "web-fra-01",
+  "disks": ["/", "/mnt/data"],
+  "docker": true,
+  "services": { "autodetect": true },
+  "paths": ["/var/backups"],
+  "checks": [
+    { "name": "queue-depth", "command": "redis-cli llen jobs", "type": "number" }
+  ]
+}
+```
+
+Environment overrides: `INFRA_CONFIG`, `INFRA_ENDPOINT`, `INFRA_TOKEN`, `INFRA_SYSTEM_ID`.
+
+## Repository layout
+
+```
+install.sh               one-command installer / uninstaller
+bash/                    the agent: infra-metrics-linux.sh, infra-metrics-bsd.sh, config.example.json
+docs/setup-guide.md      full guide and configuration reference
+docs/example-payload.json  sample of what the agent sends
+```
+
+## Roadmap
+
+Ideas we are exploring: a single-binary Go agent, Docker image, Ansible role, Helm chart (Kubernetes DaemonSet), OpenTelemetry (OTLP) and Prometheus ingest, and a Terraform provider. Issues and suggestions are welcome.
+
+## Security
+
+The agent only makes outbound HTTPS requests. Keep `config.json` readable by root only (the installer does this). To report a vulnerability, please open a private security advisory on this repository instead of a public issue.
+
+## License
+
+[MIT](LICENSE)
