@@ -10,7 +10,8 @@
 #   --system-id ID     system ID from the platform (optional, empty = auto-provision)
 #   --name NAME        server name shown in the dashboard (default: hostname)
 #   --dir PATH         install directory (default: /opt/infra-agent)
-#   --install-deps     install jq, curl and cron with apt/dnf if missing
+#   --yes, -y          do not ask: install missing jq/curl/cron and start cron automatically
+#                      (alias: --install-deps). Without it, the installer asks first.
 #   --no-cron          do not add the 5-minute cron entry
 #   --uninstall        remove the cron entry and the install directory
 #   -h, --help         show this help
@@ -20,7 +21,7 @@
 set -euo pipefail
 
 ENDPOINT="" TOKEN="${INFRA_TOKEN:-}" SYSTEM_ID="" NAME="$(hostname 2>/dev/null || echo server)"
-DIR="/opt/infra-agent" DEPS=0 CRON=1 UNINSTALL=0
+DIR="/opt/infra-agent" ASSUME_YES=0 CRON=1 UNINSTALL=0
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bash"
 
 say() { printf '==> %s\n' "$*"; }
@@ -33,10 +34,10 @@ while [ $# -gt 0 ]; do
     --system-id)    SYSTEM_ID="${2:-}"; shift 2 ;;
     --name)         NAME="${2:-}"; shift 2 ;;
     --dir)          DIR="${2:-}"; shift 2 ;;
-    --install-deps) DEPS=1; shift ;;
+    --yes|-y|--install-deps) ASSUME_YES=1; shift ;;
     --no-cron)      CRON=0; shift ;;
     --uninstall)    UNINSTALL=1; shift ;;
-    -h|--help)      sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help)      sed -n '2,22p' "$0"; exit 0 ;;
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done
@@ -66,18 +67,59 @@ fi
 [ -n "$TOKEN" ]    || die "--token is required"
 [ -f "$SRC/$SCRIPT" ] || die "run install.sh from a full clone of the repository (missing $SRC/$SCRIPT)"
 
+# --- requirements: bash, jq, curl, cron (installed AND running) -------------------------------
+ask() {  # ask "question": yes with --yes/--install-deps, otherwise prompt on the terminal (default no)
+  [ "$ASSUME_YES" = 1 ] && return 0
+  [ -r /dev/tty ] || return 1
+  local a; printf '%s [y/N] ' "$1" >/dev/tty; read -r a </dev/tty || return 1
+  case "$a" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+ok()   { printf '  [ok]      %s\n' "$*"; }
+bad()  { printf '  [missing] %s\n' "$*"; }
+
+say "checking requirements"
 missing=""
-for b in jq curl; do command -v "$b" >/dev/null 2>&1 || missing="$missing $b"; done
-[ "$CRON" = 0 ] || command -v crontab >/dev/null 2>&1 || missing="$missing cron"
+ok "bash ${BASH_VERSION%%(*}"
+for b in jq curl; do
+  if command -v "$b" >/dev/null 2>&1; then ok "$b"; else bad "$b"; missing="$missing $b"; fi
+done
+if [ "$CRON" = 1 ]; then
+  if command -v crontab >/dev/null 2>&1; then ok "cron (crontab command)"; else bad "cron"; missing="$missing cron"; fi
+fi
+
 if [ -n "$missing" ]; then
-  if [ "$DEPS" = 1 ]; then
-    say "installing:$missing"
-    if   command -v apt-get >/dev/null 2>&1; then apt-get update -qq && apt-get install -y jq curl cron
-    elif command -v dnf     >/dev/null 2>&1; then dnf install -y jq curl cronie && systemctl enable --now crond
-    elif command -v brew    >/dev/null 2>&1; then die "install with Homebrew as your normal user: brew install jq"
-    else die "no supported package manager; install manually:$missing"; fi
-  else
-    die "missing tools:$missing (install them, or re-run with --install-deps)"
+  if command -v apt-get >/dev/null 2>&1; then PM=apt
+  elif command -v dnf >/dev/null 2>&1;     then PM=dnf
+  elif command -v yum >/dev/null 2>&1;     then PM=yum
+  elif command -v zypper >/dev/null 2>&1;  then PM=zypper
+  else PM=""; fi
+  [ -n "$PM" ] || die "missing:$missing. No supported package manager found (apt, dnf, yum, zypper); install them manually (on macOS: brew install jq)"
+  ask "Install missing packages with $PM:$missing ?" || die "missing:$missing. Install them and re-run (or use --yes to install automatically)"
+  case "$PM" in
+    apt)    apt-get update -qq && apt-get install -y $missing ;;
+    dnf)    dnf install -y ${missing//cron/cronie} ;;
+    yum)    yum install -y ${missing//cron/cronie} ;;
+    zypper) zypper --non-interactive install $missing ;;
+  esac
+  for b in $missing; do
+    case "$b" in cron) b=crontab ;; esac
+    command -v "$b" >/dev/null 2>&1 || die "$b is still missing after installation"
+  done
+  ok "installed:$missing"
+fi
+
+# cron installed is not enough: the daemon must be running or nothing will ever be sent
+if [ "$CRON" = 1 ] && [ "$OS" = Linux ] && command -v systemctl >/dev/null 2>&1; then
+  svc=""
+  for u in cron crond; do systemctl cat "$u.service" >/dev/null 2>&1 && { svc="$u"; break; }; done
+  if [ -n "$svc" ]; then
+    if systemctl is-active --quiet "$svc"; then ok "cron service running ($svc)"
+    else
+      bad "cron service ($svc) is not running"
+      if ask "Enable and start $svc now?"; then systemctl enable --now "$svc" && ok "$svc started"
+      else say "warning: reports will not be sent until $svc is running"; fi
+    fi
   fi
 fi
 

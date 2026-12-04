@@ -5,7 +5,7 @@
 ```bash
 git clone https://github.com/duktig-solutions/infra-agent.git
 cd infra-agent
-sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN --install-deps
+sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token YOUR_TOKEN
 ```
 
 That's the whole setup. Your server shows up in **Infrastructure** after its first report.
@@ -36,7 +36,7 @@ Every checkable item reports a strict `ok` / `nok` plus a human message. Thresho
 ## Requirements
 
 - Linux with systemd (Ubuntu, Debian, RHEL, Rocky, Alma, Fedora, Amazon Linux, openSUSE) or macOS. BSD variants use the same script and are untested.
-- `bash`, `jq`, `curl`, and `cron` (the installer can add them with `--install-deps`).
+- `bash`, `jq`, `curl`, and `cron` (the installer checks for them, and offers to install them if missing).
 - Root access, to read system state.
 - An endpoint and an infra token from your Duktig **Infrastructure** section.
 
@@ -57,11 +57,11 @@ sudo ./install.sh --endpoint https://YOUR-SUBDOMAIN.duktig.io/infra/mtr --token 
 | `--system-id ID` | System ID from Duktig. Empty means the agent registers itself on the first report |
 | `--name NAME` | Server name shown in the dashboard (default: hostname) |
 | `--dir PATH` | Install directory (default `/opt/infra-agent`) |
-| `--install-deps` | Install `jq`, `curl` and `cron` with apt or dnf if missing |
+| `--yes`, `-y` | Do not ask: install missing `jq`, `curl`, `cron` and start cron automatically. Without it, the installer asks first |
 | `--no-cron` | Do not add the 5-minute cron entry |
 | `--uninstall` | Remove the cron entry and the install directory |
 
-The installer copies the right script for your OS, writes `config.json` (mode 600), runs a dry run (nothing is sent), and adds one cron line. It is safe to run again: it keeps your `config.json` and never duplicates the cron entry.
+The installer first checks that `bash`, `jq`, `curl` and `cron` are installed **and that the cron service is running**. If something is missing it tells you what and asks before installing it (apt, dnf, yum or zypper). Then it copies the right script for your OS, writes `config.json` (mode 600), runs a dry run (nothing is sent), and adds one cron line. It is safe to run again: it keeps your `config.json` and never duplicates the cron entry.
 
 Then tune `/opt/infra-agent/config.json` (disks, services, watched paths, certificates, custom checks) and send a first report by hand:
 
