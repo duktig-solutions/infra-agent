@@ -4,7 +4,7 @@
 
 > ## Built for fleets: Ansible, Terraform and cloud-init
 >
-> No hand-made setup on each server. Install the agent the same way you build the rest of your infrastructure:
+> No hand-made setup on each server. Install the agent the same way you build the rest of your infrastructure ([compare the three](#deploy-to-many-servers)):
 >
 > | Tool | Use it for | Guide |
 > |---|---|---|
@@ -116,9 +116,25 @@ A short example (full reference in the [setup guide](docs/setup-guide.md#3-confi
 
 Environment overrides: `INFRA_CONFIG`, `INFRA_ENDPOINT`, `INFRA_TOKEN`, `INFRA_SYSTEM_ID`.
 
-## Ansible
+## Deploy to many servers
 
-For fleets, use the role in [deploy/ansible](deploy/ansible). One idempotent run installs `jq`, `curl` and cron, makes sure cron is running, downloads the agent, writes a root-only `config.json` and adds the cron entry. Works on Debian/Ubuntu and RHEL-family servers.
+Three ready-made ways to install the agent without logging in to each server. All of them use the same `install.sh` and the same agent, and all are safe to repeat.
+
+| | Ansible | Terraform | cloud-init |
+|---|---|---|---|
+| Best for | Servers that already exist | Servers you create with Terraform | Servers you create by hand or with any cloud tool |
+| When it runs | Whenever you run the playbook | At the first boot of each new server | At the first boot of each new server |
+| Configures disks, paths, checks | Yes, per group or per host | Edit the template | Edit the file |
+| Updates or removes the agent later | Yes (`version`, `enabled: false`) | Recreate the server, or use Ansible | Recreate the server, or use Ansible |
+| Needs | Ansible and SSH access | Terraform | A cloud that supports user data |
+
+A common setup: Terraform or cloud-init for new servers, Ansible to keep the whole fleet configured.
+
+In every case you need your **endpoint** (`https://YOUR-SUBDOMAIN.duktig.io/infra/mtr`) and an **infra token** from the Duktig **Infrastructure** section. Keep the token in a secret store (Ansible Vault, a Terraform variable from the environment, your cloud's secret manager), never in git. Servers can register themselves on their first report, so you do not need to create each one in Duktig first.
+
+### Ansible
+
+The role in [deploy/ansible](deploy/ansible) installs `jq`, `curl` and cron, makes sure cron is running, downloads the agent, writes a root-only `config.json` and adds the cron entry. It works on Debian, Ubuntu and RHEL-family servers, and running it again changes nothing that is already correct.
 
 **1. Get the role** into your Ansible project:
 
@@ -134,7 +150,7 @@ ansible-vault create group_vars/all/vault.yml
 # inside: vault_duktig_infra_token: "YOUR_TOKEN"
 ```
 
-**3. Write a playbook** (`infra.yml`):
+**3. Write a playbook** (`infra.yml`). The same file as [deploy/ansible/examples/playbook.yml](deploy/ansible/examples/playbook.yml):
 
 ```yaml
 - name: Monitor servers with Duktig Infrastructure
@@ -156,23 +172,96 @@ ansible-vault create group_vars/all/vault.yml
 ansible-playbook -i inventory.ini infra.yml --ask-vault-pass
 ```
 
-Each server appears in **Infrastructure** after its first report. To remove the agent everywhere, set `duktig_infra_agent_enabled: false` and run the playbook again. Every variable (services, certificates, custom checks, interval) is listed in [defaults/main.yml](deploy/ansible/roles/duktig_infra_agent/defaults/main.yml).
+Each server appears in **Infrastructure** after its first report, named after its inventory name.
 
-## Terraform
+Different settings per group: put the variables in `group_vars/<group>.yml` or `host_vars/<host>.yml` instead of the playbook. For example, database servers can watch the data disk and the backup directory while web servers watch only `/`.
 
-For servers created by Terraform, use [deploy/terraform](deploy/terraform). It renders a cloud-init file with your endpoint, token and agent version, and you pass the result as the user data of your server resource:
+Main variables (all of them are in [defaults/main.yml](deploy/ansible/roles/duktig_infra_agent/defaults/main.yml)):
 
-```hcl
-resource "aws_instance" "web" {
-  user_data = local.duktig_agent_user_data   # from deploy/terraform/main.tf
-}
+| Variable | Meaning | Default |
+|---|---|---|
+| `duktig_infra_agent_endpoint` | Ingest endpoint (required) | |
+| `duktig_infra_agent_token` | Infra token (required, keep in Vault) | |
+| `duktig_infra_agent_version` | Release tag or branch to download the agent from | `main` |
+| `duktig_infra_agent_server_name` | Name shown in the dashboard | inventory name |
+| `duktig_infra_agent_interval_minutes` | How often the agent reports | `5` |
+| `duktig_infra_agent_disks` | Mount points to list | `["/"]` |
+| `duktig_infra_agent_docker` | Monitor Docker containers | `true` |
+| `duktig_infra_agent_services_autodetect` | Detect MySQL, Redis, nginx and others | `true` |
+| `duktig_infra_agent_paths`, `_certificates`, `_checks` | Watched directories, certificate files, custom checks | empty |
+| `duktig_infra_agent_enabled` | `false` removes the agent | `true` |
+
+To remove the agent everywhere, set `duktig_infra_agent_enabled: false` and run the playbook again.
+
+### Terraform
+
+The files in [deploy/terraform](deploy/terraform) turn your endpoint, token and agent version into a cloud-init file. You pass that file as the user data of your server resource, so every server Terraform creates installs the agent at its first boot.
+
+**1. Copy** `main.tf` and `cloud-init.yaml.tftpl` into your Terraform project (or use them as a module). They define the variables `duktig_endpoint`, `duktig_infra_token`, `duktig_agent_version` and `server_name`, and the value `local.duktig_agent_user_data`.
+
+**2. Give the token through the environment**, not a file in git:
+
+```bash
+export TF_VAR_duktig_infra_token="YOUR_TOKEN"
 ```
 
-Every new server installs the agent at first boot and appears in **Infrastructure** after its first report. Details and a full example: [deploy/terraform/README.md](deploy/terraform/README.md).
+**3. Use the user data** in your server resource. It is the same idea on every cloud:
 
-## cloud-init
+```hcl
+# AWS
+resource "aws_instance" "web" {
+  ami           = "ami-xxxxxxxx"
+  instance_type = "t3.small"
+  user_data     = local.duktig_agent_user_data
+}
 
-On any cloud, paste [deploy/cloud-init/cloud-init.yaml](deploy/cloud-init/cloud-init.yaml) as user data when you create a server (replace `YOUR-SUBDOMAIN` and `YOUR_TOKEN` first). The installer adds `jq`, `curl` and cron when they are missing. Details: [deploy/cloud-init/README.md](deploy/cloud-init/README.md).
+# Hetzner
+resource "hcloud_server" "web" {
+  name        = var.server_name
+  server_type = "cx22"
+  image       = "ubuntu-24.04"
+  user_data   = local.duktig_agent_user_data
+}
+
+# DigitalOcean
+resource "digitalocean_droplet" "web" {
+  name      = var.server_name
+  size      = "s-1vcpu-1gb"
+  image     = "ubuntu-24-04-x64"
+  region    = "fra1"
+  user_data = local.duktig_agent_user_data
+}
+
+# Google Cloud: metadata = { user-data = local.duktig_agent_user_data }
+```
+
+**4. Apply:**
+
+```bash
+terraform apply -var duktig_endpoint="https://YOUR-SUBDOMAIN.duktig.io/infra/mtr" -var server_name="web-01"
+```
+
+For several servers, use `for_each` or `count` and give each a different `server_name`. The rendered user data contains the token, so treat the Terraform state as a secret and keep it in an encrypted remote backend. Details: [deploy/terraform/README.md](deploy/terraform/README.md).
+
+### cloud-init
+
+[deploy/cloud-init/cloud-init.yaml](deploy/cloud-init/cloud-init.yaml) is a ready file for any cloud, or any image that runs cloud-init. It downloads `install.sh` from a release tag and runs it with `--yes`, so missing `jq`, `curl` and cron are installed automatically.
+
+1. Open the file and replace `YOUR-SUBDOMAIN` and `YOUR_TOKEN`. Keep the version pinned to a release tag.
+2. Paste it into the **user data** (sometimes called "custom data" or "startup script") field when you create the server.
+3. Boot the server. After a minute or two it appears in **Infrastructure**.
+
+The token is given to the installer as an environment variable, so it does not show in the process list, and the temporary script that holds it is deleted when the install ends.
+
+To check on the server if something looks wrong:
+
+```bash
+cloud-init status --wait
+sudo tail -50 /var/log/cloud-init-output.log
+sudo crontab -l | grep infra-metrics
+```
+
+Details: [deploy/cloud-init/README.md](deploy/cloud-init/README.md).
 
 ## Repository layout
 

@@ -1,4 +1,4 @@
-> Detailed setup guide (manual install). For the one-command route, use `install.sh` from the [README](../README.md).
+> Detailed setup guide (manual install). For the one-command route, use `install.sh` from the [README](../README.md). For many servers, see [Install on many servers](#install-on-many-servers-ansible-terraform-cloud-init) in this guide.
 
 # Infra Agent
 
@@ -18,6 +18,7 @@ you see it in the dashboard and get alerts.
    6. [Send one real report](#step-6-send-one-real-report)
    7. [**Make it run every 5 minutes (cron)**](#step-7-make-it-run-every-5-minutes-cron)
    8. [Check that it keeps working](#step-8-check-that-it-keeps-working)
+   Many servers? [Ansible, Terraform and cloud-init](#install-on-many-servers-ansible-terraform-cloud-init), no manual steps on each server.
 3. [Configuration reference](#3-configuration-reference): every option, [services](#services-which-ones-to-list), [paths](#watching-backups-and-directories), [custom checks](#custom-checks)
 4. [Other ways to run it](#4-other-ways-to-run-it): `/etc/cron.d`, systemd timer, log rotation
 5. [Troubleshooting](#5-troubleshooting): [install errors](#install-errors-apt), [problems table](#problems-table)
@@ -385,6 +386,44 @@ Finally, check the dashboard: the "last seen" time of your server should be no o
 **You are done.** Everything below is for when you want more.
 
 ---
+
+### Install on many servers (Ansible, Terraform, cloud-init)
+
+Steps 1 to 7 are for one server. For many, do not repeat them by hand: these three tools do the same work for you, using `install.sh`. They all need an **endpoint** and an **infra token** (see Step 4), and each server registers itself on its first report.
+
+| Situation | Use |
+|---|---|
+| Servers already exist | [Ansible](#with-ansible) |
+| You create servers with Terraform | [Terraform](#with-terraform) |
+| You create servers by hand or with another tool | [cloud-init](#with-cloud-init) |
+
+#### With Ansible
+
+1. Copy the role: `cp -r infra-agent/deploy/ansible/roles/duktig_infra_agent roles/` (clone `https://github.com/duktig-solutions/infra-agent` first).
+2. Put the token in Ansible Vault: `ansible-vault create group_vars/all/vault.yml` with `vault_duktig_infra_token: "YOUR_TOKEN"`.
+3. Use the playbook in [deploy/ansible/examples/playbook.yml](../deploy/ansible/examples/playbook.yml), set your endpoint, and run `ansible-playbook -i inventory.ini infra.yml --ask-vault-pass`.
+4. Pin `duktig_infra_agent_version` to a release tag. Remove the agent with `duktig_infra_agent_enabled: false`.
+
+The role installs the helper tools (Step 2), puts the agent in place (Step 3), writes the settings (Step 4) and adds the cron entry (Step 7). Details and every variable: [README](../README.md#ansible).
+
+#### With Terraform
+
+1. Copy [deploy/terraform/main.tf](../deploy/terraform/main.tf) and `cloud-init.yaml.tftpl` into your project.
+2. `export TF_VAR_duktig_infra_token="YOUR_TOKEN"`.
+3. Set `user_data = local.duktig_agent_user_data` on your server resource (AWS, Hetzner, DigitalOcean; Google Cloud uses `metadata = { user-data = ... }`).
+4. `terraform apply -var duktig_endpoint="https://YOUR-SUBDOMAIN.duktig.io/infra/mtr" -var server_name="web-01"`.
+
+Treat the Terraform state as a secret, because the rendered user data contains the token. Examples for each cloud: [README](../README.md#terraform).
+
+#### With cloud-init
+
+1. Open [deploy/cloud-init/cloud-init.yaml](../deploy/cloud-init/cloud-init.yaml) and replace `YOUR-SUBDOMAIN` and `YOUR_TOKEN`.
+2. Paste it as user data when you create the server.
+3. After a minute or two the server appears in **Infrastructure**. If not, run `cloud-init status --wait` and `sudo tail -50 /var/log/cloud-init-output.log` on it.
+
+#### After any of the three
+
+Check the first report in **Infrastructure**, then tune the settings (Step 4 and the [configuration reference](#3-configuration-reference)): for Ansible in the role variables, for Terraform and cloud-init by editing the generated `config.json` or re-running with the changes you need. To stop or remove the agent, see [section 7](#7-stop-or-remove-the-agent).
 
 ## 3. Configuration reference
 
