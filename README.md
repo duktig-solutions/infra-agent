@@ -106,7 +106,45 @@ Environment overrides: `INFRA_CONFIG`, `INFRA_ENDPOINT`, `INFRA_TOKEN`, `INFRA_S
 
 ## Ansible
 
-An Ansible role lives in [deploy/ansible](deploy/ansible): packages, script, root-only config and cron in one idempotent run, with the token kept in Ansible Vault.
+For fleets, use the role in [deploy/ansible](deploy/ansible). One idempotent run installs `jq`, `curl` and cron, makes sure cron is running, downloads the agent, writes a root-only `config.json` and adds the cron entry. Works on Debian/Ubuntu and RHEL-family servers.
+
+**1. Get the role** into your Ansible project:
+
+```bash
+git clone https://github.com/duktig-solutions/infra-agent.git
+cp -r infra-agent/deploy/ansible/roles/duktig_infra_agent roles/
+```
+
+**2. Store the token in Ansible Vault:**
+
+```bash
+ansible-vault create group_vars/all/vault.yml
+# inside: vault_duktig_infra_token: "YOUR_TOKEN"
+```
+
+**3. Write a playbook** (`infra.yml`):
+
+```yaml
+- name: Monitor servers with Duktig Infrastructure
+  hosts: all
+  become: true
+  roles:
+    - role: duktig_infra_agent
+      vars:
+        duktig_infra_agent_endpoint: "https://YOUR-SUBDOMAIN.duktig.io/infra/mtr"
+        duktig_infra_agent_token: "{{ vault_duktig_infra_token }}"
+        duktig_infra_agent_version: v1.1.0      # pin a release tag in production
+        duktig_infra_agent_disks: ["/", "/var/lib/mysql"]
+        duktig_infra_agent_paths: ["/var/backups"]
+```
+
+**4. Run it:**
+
+```bash
+ansible-playbook -i inventory.ini infra.yml --ask-vault-pass
+```
+
+Each server appears in **Infrastructure** after its first report. To remove the agent everywhere, set `duktig_infra_agent_enabled: false` and run the playbook again. Every variable (services, certificates, custom checks, interval) is listed in [defaults/main.yml](deploy/ansible/roles/duktig_infra_agent/defaults/main.yml).
 
 ## Repository layout
 
@@ -118,10 +156,6 @@ bash/                    the agent: infra-metrics-linux.sh, infra-metrics-bsd.sh
 docs/setup-guide.md      full guide and configuration reference
 docs/example-payload.json  sample of what the agent sends
 ```
-
-## Roadmap
-
-Ideas we are exploring: a single-binary Go agent, Docker image, Helm chart (Kubernetes DaemonSet), OpenTelemetry (OTLP) and Prometheus ingest, and a Terraform provider. Issues and suggestions are welcome.
 
 ## Security
 
